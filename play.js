@@ -37,7 +37,7 @@ const old = id => GAMES[id].secs - A.t, props = new Set(); // 놀이가 끝나�
 const prop = b => { props.add(b); return b; };
 
 // --- 로봇의 몸놀림 ---
-const mind = b => b.ai ||= { t: 0, end: 0, sgn: 1, chk: 0, x: 0, z: 0, side: 0, sideT: 0, load: 0, fire: 0, off: rnd(1, -1) };
+const mind = b => b.wits ||= { /* b.ai 는 life.js 가 쓴다. 같이 쓰면 값이 빠져 NaN 이 된다 */ t: 0, end: 0, sgn: 1, chk: 0, x: 0, z: 0, side: 0, sideT: 0, load: 0, fire: 0, off: rnd(1, -1) };
 function free(b, x, z, r = .45) {
   for (const q of P.cols) { if (q.off || q.y > b.pos.y + 1.1 || !q.top && q.y + q.h < b.pos.y + .35) continue; const dx = x - q.x, dz = z - q.z; if (q.t === 'cyl') { if (hyp(dx, dz) < q.r + r) return false; } else { const s = Math.sin(q.yaw || 0), k = Math.cos(q.yaw || 0); if (Math.abs(dx * k - dz * s) < q.hx + r && Math.abs(dx * s + dz * k) < q.hz + r) return false; } }
   for (const q of P.bodies) if (q.kind === 'snow' && !q.held && q.r > .3 && q !== b.goal && hyp(x - q.pos.x, z - q.pos.z) < q.r + r - .1) return false; return true;
@@ -192,7 +192,7 @@ function staff() { // 몇 명이 있어야 하는지 맞춘다
 }
 function roam(b, m) { // 놀이가 없을 때: 어슬렁, 놀이기구, 눈덩이 장난
   const me = closest(b, P.players.filter(real)); if (!me) return halt(b); if (b.form) return halt(b); const d = hyp(me.pos.x - b.pos.x, me.pos.z - b.pos.z);
-  if (P.T > m.end) { if (b.ride) V8.unride(b); if (b.hold) V8.put(b); const r = Math.random(); m.end = P.T + 15; m.done = 0; m.do = 'go'; const a = rnd(TAU), q = rnd(13, 5); m.tx = clamp(me.pos.x + Math.sin(a) * q, -50, 50); m.tz = clamp(me.pos.z + Math.cos(a) * q, -50, 50);
+  if (P.T > m.end || !m.do) { if (b.ride) V8.unride(b); if (b.hold) V8.put(b); const r = Math.random(); m.end = P.T + 15; m.done = 0; m.do = 'go'; const a = rnd(TAU), q = rnd(13, 5); m.tx = clamp(me.pos.x + Math.sin(a) * q, -50, 50); m.tz = clamp(me.pos.z + Math.cos(a) * q, -50, 50);
     if (r < .35) { m.s = pick(P.spots.filter(s => !s.id.startsWith('play-') && hyp(s.x - me.pos.x, s.z - me.pos.z) < 32 && Math.abs((s.y ?? heightAt(s.x, s.z)) - heightAt(s.x, s.z)) < 1.5 && (!s.can || s.can(b)))); if (m.s) { m.do = 'spot'; m.end = P.T + 22; } } else if (r < .55 && d < 26 && !intro.on) m.do = 'snow'; else if (r < .7) { b.goal = m.b = P.near(b.pos.x, b.pos.z, 12, o => o.kind === 'snow' && o.tiers.length === 1 && !o.held && !o.still && o.r < .7); if (m.b) m.do = 'roll'; } }
   if (m.done) { halt(b); if (P.T > m.done) m.end = 0; return; }
   if (m.do === 'spot') { if (go(b, m.s.x, m.s.z, Math.min(.9, m.s.r * .7))) { V8.use(b, m.s.id); m.done = P.T + rnd(5, 2); } }

@@ -13,7 +13,7 @@ const INK = '#5d5885', wob = (n = 0) => Math.sin(Math.floor(T * 5) * 2.4 + n * 1
 function ink(q, w = 3.5, c = INK) { q.strokeStyle = c; q.lineWidth = Math.max(1, w * .72); q.lineJoin = q.lineCap = 'round'; q.stroke(); }
 const fill = (q, c, w) => { q.fillStyle = c; q.fill(); ink(q, w); };
 const oval = (q, x, y, a, b, c, w, rot = 0) => { q.beginPath(); q.ellipse(x, y, a, b, rot, 0, TAU); fill(q, c, w); };
-let mood = '', seed = 0; // 지금 그리는 눈사람의 기분('' | 'scared' | 'dizzy')과 생김새
+let mood = '', seed = 0, tint = '#ee8f93'; // 지금 그리는 눈사람의 기분('' | 'scared' | 'dizzy')과 생김새
 function eye(q, x, y, r) { // 아무 생각 없는 점눈
   if (mood === 'dizzy') { q.beginPath(); for (const d of [-1, 1]) { q.moveTo(x - r, y - r * d); q.lineTo(x + r, y + r * d); } return ink(q, r * .8, '#4a4570'); }
   if (mood === 'hot') { q.beginPath(); q.moveTo(x - r * 1.2, y); q.lineTo(x + r * 1.2, y); ink(q, r * .7, '#4a4570'); q.beginPath(); q.arc(x, y, r * .75, 0, Math.PI); q.fillStyle = '#4a4570'; return q.fill(); } // 게슴츠레
@@ -36,8 +36,8 @@ const ACC = { // 모두 반지름 r 기준의 눈덩이 좌표계에서 그린�
   },
   scarf(q, r, w) {
     const f = w * r * .6, z = Math.sin(T * 9) * w * r * .14, l = Math.max(1.5, r * .08);
-    q.beginPath(); q.moveTo(r * .22, r * .7); q.quadraticCurveTo(r * .4 + f * .5, r * 1.1 + z, r * .26 + f, r * 1.5 - Math.abs(f) * .5 + z); q.lineTo(r * .68 + f, r * 1.42 - Math.abs(f) * .6 + z); q.quadraticCurveTo(r * .76 + f * .5, r + z, r * .6, r * .62); q.closePath(); fill(q, '#ee8f93', l);
-    const band = (lw, c) => { q.beginPath(); q.moveTo(-r * .76, r * .54); q.quadraticCurveTo(0, r * 1.02, r * .76, r * .54); ink(q, r * lw, c); }; band(.42, INK); band(.28, '#ee8f93');
+    q.beginPath(); q.moveTo(r * .22, r * .7); q.quadraticCurveTo(r * .4 + f * .5, r * 1.1 + z, r * .26 + f, r * 1.5 - Math.abs(f) * .5 + z); q.lineTo(r * .68 + f, r * 1.42 - Math.abs(f) * .6 + z); q.quadraticCurveTo(r * .76 + f * .5, r + z, r * .6, r * .62); q.closePath(); fill(q, tint, l);
+    const band = (lw, c) => { q.beginPath(); q.moveTo(-r * .76, r * .54); q.quadraticCurveTo(0, r * 1.02, r * .76, r * .54); ink(q, r * lw, c); }; band(.42, INK); band(.28, tint);
     for (const x of [-.42, 0, .42]) { q.beginPath(); q.arc(x * r, r * (.775 - x * x * .35), r * .07, 0, TAU); q.fillStyle = '#fff3d6'; q.fill(); }
   },
   buttons(q, r) { ['#ff9f43', '#4fc3c8', '#ee8f93'].forEach((c, i) => oval(q, r * .07 * Math.sin(i * 2 + seed), (i - 1) * r * .42, r * .12, r * .12, c, Math.max(1, r * .05))); },
@@ -99,13 +99,13 @@ function paintBack(s) {
 }
 function paintFront(s) {
   if (s.hide) return;
-  setMood(s); const c = centers(s), a = s.tilt + s.flip, w = clamp(wind - s.vx / 330, -1.5, 1.5), ride = s.ski && !s.auto?.carry, r0 = s.balls[0].r;
+  tint = net?.tint(s) || '#ee8f93'; setMood(s); const c = centers(s), a = s.tilt + s.flip, w = clamp(wind - s.vx / 330, -1.5, 1.5), ride = s.ski && !s.auto?.carry, r0 = s.balls[0].r;
   c.forEach((p, i) => {
     // 셰이더 몸통이 뒤에 깔리므로, 가려져야 할 앞선 그림을 몸통 모양으로 지운다
     if (GPU) { g.globalCompositeOperation = 'destination-out'; circ(p.x, p.y, p.r * .985, '#000'); g.globalCompositeOperation = 'source-over'; } else ballBody(g, p.x, p.y, p.r);
     ballFront(g, p.x, p.y, s.balls[i], w, a, s.dir, ride && i === c.length - 1);
   });
-  if (!ride) return;
+  tint = '#ee8f93'; if (!ride) return;
   const m = c[Math.max(0, c.length - 2)], push = s.auto?.st === 'top' ? -1.9 : s.air ? -.5 : -.25 + Math.sin(T * 7) * .12;
   g.save(); g.translate(c[0].x - Math.sin(a) * r0, c[0].y + Math.cos(a) * r0); g.rotate(a); g.scale(s.dir, 1); planks(g, r0 * 1.35); g.restore();
   g.save(); g.translate(m.x, m.y); g.rotate(a); g.scale(s.dir, 1); // 폴
@@ -245,7 +245,7 @@ function drawMap() { // 오른쪽 위 작은 지도: 누르면 그쪽으로 이�
   const p = [[x, y]]; for (let i = 0; i < N; i += 9) p.push([x + i * COL * k, y - 4 - (hill[i] + h[i]) * k]); p.push([x + w, y]); poly(p, '#dfe8ff');
   poly([[x + TX * k - 5, y - 6], [x + TX * k + 5, y - 6], [x + TX * k, y - 26]], '#3fae7c'); g.fillStyle = '#d8343f'; g.fillRect(x + CX * k - 6, y - 15, 12, 9);
   for (const s of stacks) if (!s.hide) circ(x + s.x * k, y - 7 - (GY - s.y) * k, doll(s) ? 3.5 : 2, doll(s) ? '#ff8a3d' : '#8fa0dd');
-  g.strokeStyle = '#ffd97a'; g.lineWidth = 2; g.strokeRect(x + cam * k, 13, VW * k, 56);
+  g.strokeStyle = '#ffd97a'; g.lineWidth = 2; g.strokeRect(x + cam * k, 13, VW * k, 56); net?.map(x, k);
 }
 const order = () => (held ? [...stacks.filter(q => q !== held), held] : stacks).filter(s => !s.hide && inView(s.x, 260));
 const WHITE = [1, 1, 1];
@@ -266,7 +266,7 @@ function playScene() {
       if (rescue) { const r = rescue, out = r.st === 'out' || r.st === 'fix' || r.st === 'back'; drawSleigh(r.px, r.py, r.rot, !out, r.st === 'fly' || r.st === 'leave'); if (out) santaMan(r.mx, surf(r.mx) + 5, r.st === 'fix' ? -r.side : r.st === 'out' ? -r.side : r.side, r.st === 'fix' ? 0 : T * 10, r.st === 'fix'); }
       if (gift) { chute(gift.x, gift.y); giftBox(gift.x, gift.y); }
       for (const o of items) { g.save(); g.translate(o.x, o.y); g.rotate(o.rot); g.globalAlpha = clamp(o.t, 0, 1); seed = 0; mood = ''; if (o.k === 'hat') drawHat(g, o.r); else if (o.k === 'eyes') eye(g, 0, 0, o.r * .1); else { g.translate(-o.r * (o.k === 'nose' ? .4 : 0), o.k === 'scarf' ? -o.r * .7 : 0); ACC[o.k](g, o.r, 0); } g.restore(); }
-      os.forEach(paintBubble);
+      os.forEach(paintBubble); net?.draw();
     },
     ui: drawMap
   };

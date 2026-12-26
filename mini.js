@@ -212,6 +212,7 @@ function play(k) {
 function leave() { mini = null; fx = []; wind = kept; ptr.down = false; $('hud').hidden = true; document.querySelector('footer').hidden = document.querySelector('h1').hidden = false; resize(); }
 function finish() {
   const k = mini.key, s = mini.score, rec = s > (best[k] || 0); mini.over = true;
+  net?.brag(GAMES[k].name, s);
   if (rec) { best[k] = s; try { localStorage.setItem('snowbest', JSON.stringify(best)); } catch {} }
   $('rt').textContent = `${GAMES[k].name} ${s}점`; $('rp').textContent = rec ? '최고 기록이에요!' : `최고 기록은 ${best[k] || 0}점이에요`;
   setTimeout(() => { if (mini?.over) $('result').showModal(); }, 700);

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>눈사람 놀이터</title>
-<meta name="claude:search" content="눈을 굴려 눈사람을 만드는 겨울밤 물리 장난감 게임. 눈덩이를 굴려 여러 단으로 쌓고 당근코·단추눈·목도리로 꾸민다. 눈이 쌓이면 산이 솟고 눈사람이 스키를 구해 와 타고 내려온다. 눈사람끼리 부딪히면 금이 가고 부서져 눈이 되며, 산타가 고쳐 준다. 아침이 오면 햇볕에 녹고 밤에는 다시 언다. 미니게임 네 가지도 있다. Snowman builder sandbox toy with falling snow, a growing mountain and skiing.">
+<meta name="claude:search" content="눈을 굴려 눈사람을 만드는 겨울밤 물리 장난감 게임. 눈덩이를 굴려 여러 단으로 쌓고 당근코·단추눈·목도리로 꾸민다. 눈이 쌓이면 산이 솟고 눈사람이 스키를 구해 와 타고 내려온다. 눈사람끼리 부딪히면 금이 가고 부서져 눈이 되며, 산타가 고쳐 준다. 아침이 오면 햇볕에 녹고 밤에는 다시 언다. 미니게임 네 가지도 있다. 링크를 함께 연 친구들과 한 눈밭에서 실시간으로 놀고 눈싸움 대결도 한다. Snowman builder sandbox toy with falling snow, a growing mountain and skiing.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <style>
 :root{color-scheme:dark;--night:#1d2350;--ink:#fff8ec;--red:#d8343f;--wood:#5b2f2a;--wood2:#7a4438}
@@ -20,6 +20,9 @@ h1,#hud b,#time{-webkit-text-stroke:5px #4d4a78;paint-order:stroke fill}
 [hidden]{display:none!important}
 #hud{position:absolute;inset:10px 12px auto;display:flex;align-items:center;gap:18px;font-size:22px;pointer-events:none}
 #hud b{font-weight:400;font-size:34px}#life{color:#ff7a83}#hud button{margin-left:auto;pointer-events:auto;font-size:16px}
+#pad{position:absolute;inset:auto 12px 12px;display:flex;gap:10px;pointer-events:none}#pad button{pointer-events:auto;min-width:68px;min-height:64px;justify-content:center;font-size:20px;opacity:.88;touch-action:none;user-select:none;-webkit-user-select:none}#pad button:last-child{margin-left:auto}
+.nick{max-width:none}.nick input{height:44px;border:0;border-radius:10px;padding:0 12px;background:var(--ink);color:#3a1f1b;font:inherit}
+#who,#ranks{margin:12px 0;padding-left:1.4em;font-size:20px;line-height:1.6}
 .hot{background:var(--red)}
 dialog{width:min(720px,94vw);max-height:92dvh;overflow:auto;border:0;border-radius:20px;padding:22px;background:var(--wood);color:var(--ink);font:inherit;box-shadow:0 0 0 5px #f4f8ff}
 dialog::backdrop{background:#0a0e2ab0}
@@ -48,12 +51,14 @@ input{flex:1;height:44px;accent-color:var(--red);font-size:16px}
   <h1>눈사람 놀이터</h1>
   <div id="msg" role="status"></div>
   <div id="hud" hidden><b id="score"></b><span id="life"></span><span id="time"></span><button id="quit">그만하기</button></div>
+  <div id="pad" hidden><button data-k="ArrowLeft" aria-label="왼쪽">◀</button><button data-k="ArrowRight" aria-label="오른쪽">▶</button><button data-k=" ">점프</button></div>
 </main>
 <footer>
   <div class="row" id="tools"></div>
   <div class="row">
     <label>눈 <input id="snow" type="range" min="0" max="100" value="35"></label>
     <label>바람 <input id="wind" type="range" min="-100" max="100" value="8" aria-label="바람. 왼쪽이나 오른쪽으로 밀수록 세게 붑니다"></label>
+    <button id="friends" hidden></button>
     <button id="games" class="hot">미니게임</button>
     <button id="go">스키 타러 가!</button>
     <button id="time2">아침으로</button>
@@ -66,12 +71,15 @@ input{flex:1;height:44px;accent-color:var(--red);font-size:16px}
   </div>
 </footer>
 <dialog id="menu"><h2>미니게임</h2><div id="cards"></div><div class="end"><button id="close">눈밭으로 돌아가기</button></div></dialog>
+<dialog id="crew"><h2>같이 노는 친구</h2><label class="nick">내 이름 <input id="nick" maxlength="10" autocomplete="off"></label><ul id="who"></ul><p>이 페이지를 「공유」해서 친구를 초대하세요. 친구가 Claude에 로그인하고 링크를 열면 바로 이 눈밭에 나타나요.</p><p>둘 이상 모이면 「눈싸움」이 진짜 대결로 바뀌어요.</p><div class="end"><button id="crewok" class="hot">좋아요</button></div></dialog>
+<dialog id="rank"><h2>눈싸움 끝!</h2><ol id="ranks"></ol><div class="end"><button id="rematch" class="hot">한 판 더</button><button id="rankok">눈밭으로</button></div></dialog>
 <dialog id="result"><h2 id="rt"></h2><p id="rp"></p><div class="end"><button id="again" class="hot">다시 하기</button><button id="other">다른 게임</button><button id="home">눈밭으로</button></div></dialog>
 <script src="rules.js"></script>
 <script src="play.js"></script>
 <script src="art.js"></script>
 <script src="gfx.js"></script>
 <script src="mini.js"></script>
+<script src="net.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

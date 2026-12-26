@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>눈사람 놀이터</title>
+<meta name="claude:search" content="눈을 굴려 눈사람을 만드는 겨울밤 물리 장난감 게임. 눈덩이를 굴려 여러 단으로 쌓고 당근코·단추눈·목도리로 꾸민다. 눈이 쌓이면 산이 솟고 눈사람이 스키를 구해 와 타고 내려온다. 눈싸움, 돌풍, 트리 장식도 있다. Snowman builder sandbox toy with falling snow, a growing mountain and skiing.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<style>
+:root{color-scheme:dark;--night:#1d2350;--ink:#fff8ec;--red:#d8343f;--wood:#5b2f2a;--wood2:#7a4438}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;word-break:keep-all;display:flex;flex-direction:column;height:100dvh;overflow:hidden;background:var(--night);color:var(--ink);font:16px/1.3 Jua,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+main{flex:1;position:relative;min-height:0}
+#c{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+h1{position:absolute;left:18px;top:12px;margin:0;font-size:clamp(22px,4vw,38px);font-weight:400;line-height:1.05;pointer-events:none}
+#msg{position:absolute;left:50%;top:78px;transform:translateX(-50%);width:max-content;max-width:90%;padding:9px 18px;border-radius:22px;background:var(--ink);color:#3a1f1b;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
+#msg.on{opacity:1}
+[hidden]{display:none!important}
+#hud{position:absolute;inset:10px 12px auto;display:flex;align-items:center;gap:18px;font-size:22px;pointer-events:none}
+#hud b{font-weight:400;font-size:34px}#life{color:#ff7a83}#hud button{margin-left:auto;pointer-events:auto;font-size:16px}
+.hot{background:var(--red)}
+dialog{width:min(720px,94vw);max-height:92dvh;overflow:auto;border:0;border-radius:20px;padding:22px;background:var(--wood);color:var(--ink);font:inherit;box-shadow:0 0 0 5px #f4f8ff}
+dialog::backdrop{background:#0a0e2ab0}
+dialog h2{margin:0 0 14px;font-size:30px;font-weight:400}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px;margin-bottom:14px}
+#cards button{display:block;text-align:left;padding:14px 16px;border-radius:14px}
+#cards b{display:block;font-weight:400;font-size:22px}#cards small{display:block;font-size:15px;opacity:.9;margin:3px 0}#cards i{font-style:normal;color:#ffd97a}
+.end{display:flex;gap:10px}
+footer{background:var(--wood);border-top:5px solid #f4f8ff;padding:8px 12px 10px}
+.row{display:flex;gap:6px;overflow-x:auto;align-items:center;max-width:1500px;margin:auto;padding:3px}
+.row{scrollbar-width:none}
+@media(min-width:900px){.row{flex-wrap:wrap}}
+.row+.row{margin-top:5px}
+button{flex:none;min-height:44px;padding:4px 10px;border:0;border-radius:12px;background:var(--wood2);color:var(--ink);font:inherit;cursor:pointer;display:flex;align-items:center;gap:6px;touch-action:manipulation}
+button canvas{width:34px;height:34px}
+button:hover{background:#8d5345}
+button[aria-pressed=true]{background:var(--red)}
+:focus-visible{outline:3px solid #ffd97a;outline-offset:1px}
+label{flex:1 0 140px;display:flex;align-items:center;gap:9px;max-width:260px;white-space:nowrap}
+input{flex:1;height:44px;accent-color:var(--red);font-size:16px}
+</style>
+</head>
+<body>
+<main>
+  <canvas id="c" aria-label="눈밭. 눈을 끌어 굴리고, 눈덩이를 들어 올려 쌓으세요"></canvas>
+  <h1>눈사람 놀이터</h1>
+  <div id="msg" role="status"></div>
+  <div id="hud" hidden><b id="score"></b><span id="life"></span><span id="time"></span><button id="quit">그만하기</button></div>
+</main>
+<footer>
+  <div class="row" id="tools"></div>
+  <div class="row">
+    <label>눈 <input id="snow" type="range" min="0" max="100" value="35"></label>
+    <label>바람 <input id="wind" type="range" min="-100" max="100" value="8" aria-label="바람. 왼쪽이나 오른쪽으로 밀수록 세게 붑니다"></label>
+    <button id="games" class="hot">미니게임</button>
+    <button id="go">스키 타러 가!</button>
+    <button id="blizzard">폭설</button>
+    <button id="gust">돌풍</button>
+    <button id="fight">눈싸움</button>
+    <button id="join">눈덩이 합치기</button>
+    <button id="carol">캐럴</button>
+    <button id="reset">처음부터</button>
+  </div>
+</footer>
+<dialog id="menu"><h2>미니게임</h2><div id="cards"></div><div class="end"><button id="close">눈밭으로 돌아가기</button></div></dialog>
+<dialog id="result"><h2 id="rt"></h2><p id="rp"></p><div class="end"><button id="again" class="hot">다시 하기</button><button id="other">다른 게임</button><button id="home">눈밭으로</button></div></dialog>
+<script src="rules.js"></script>
+<script src="play.js"></script>
+<script src="art.js"></script>
+<script src="gfx.js"></script>
+<script src="mini.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

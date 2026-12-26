@@ -23,6 +23,7 @@ vec4 clip(vec2 p){return vec4(p.x/V.x*2.-1.,1.-p.y/V.y*2.,0,1);}`;
 const PROG = GPU && {
   tex: prog(FULL, `in vec2 uv; out vec4 o; uniform sampler2D A; uniform float flip; void main(){o=texture(A,vec2(uv.x,flip>.5?1.-uv.y:uv.y));}`),
   ground: prog(FULL, NOISE + `in vec2 uv; out vec4 o; uniform sampler2D HT; uniform float X0;
+float deep(float x){float f=(x-X0)/4.;int i=int(floor(f));return mix(texelFetch(HT,ivec2(clamp(i,0,1023),0),0).g,texelFetch(HT,ivec2(clamp(i+1,0,1023),0),0).g,fract(f));}
 float top(float x){float f=(x-X0)/4.;int i=int(floor(f));return mix(texelFetch(HT,ivec2(clamp(i,0,1023),0),0).r,texelFetch(HT,ivec2(clamp(i+1,0,1023),0),0).r,fract(f));}
 void main(){
   vec2 p=vec2(uv.x*V.x,(1.-uv.y)*V.y),w=p+C;float s=(top(w.x+6.)-top(w.x-6.))/12.,d=(p.y-top(w.x))/sqrt(1.+s*s);if(d<-1.)discard;
@@ -30,6 +31,8 @@ void main(){
   vec3 c=d<14.+e?vec3(1):d<60.+e*2.?vec3(.90,.95,1.):vec3(.81,.88,.99);                   // 색종이처럼 세 겹
   vec2 g=floor(w/vec2(64,38)),f=(fract(w/vec2(64,38))-.5)*vec2(64,38);                    // 낙서 같은 눈 자국
   if(hash(g)>.62&&d>26.){f+=(vec2(hash(g+3.),hash(g+7.))-.5)*vec2(26,12);float u=abs(f.y+f.x*f.x*.045);if(abs(f.x)<9.&&u<1.5)c=vec3(.66,.75,.94);}
+  float th=(deep(w.x-8.)+deep(w.x)+deep(w.x+8.))/3.,sn=th+noise(w*vec2(.09,.0))*7.-3.;sn+=max(0.,th-7.)*5.;                   // 눈이 얇아지면 풀밭이 드러난다
+  if(d>sn){float b=d-sn+4.*abs(fract(w.x/9.)-.5);c=b<2.5?vec3(.365,.345,.52):b<14.?vec3(.66,.82,.60):vec3(.84,.75,.64);}
   c=mix(vec3(.365,.345,.52),c,smoothstep(1.8,3.,d));
   float a=clamp(d+1.,0.,1.);o=vec4(c*a,a);}`),
   shade: prog(QUAD + `layout(location=0) in vec4 a; layout(location=1) in float r; out vec2 q; out float k;
@@ -56,6 +59,7 @@ void main(){q=K[gl_VertexID];float i=float(gl_InstanceID)+front*7000.,a=rnd(i,1u
  float x=mod(a*S.x+windX*sp*3.4+sin(T*.7+i)*14.-C.x*(big?1.3:.25+.4*z),S.x)-40.,y=mod(b*S.y+T*sp-C.y*(big?1.2:.5),S.y)-40.;
  k=big?.5:.9;vec2 d=normalize(vec2(wind*3.2,1.));float st=1.+abs(wind)*(big?.8:1.6);gl_Position=clip(vec2(x,y)+(d*q.x*st+vec2(-d.y,d.x)*q.y)*s);}`,
     `in vec2 q; in float k; out vec4 o; void main(){float d=length(q);if(d>1.)discard;float a=smoothstep(1.,.75,d)*k;o=vec4(vec3(a),a);}`),
+  night: prog(FULL, `out vec4 o; uniform float dark; void main(){o=vec4(vec3(.16,.17,.42)*dark,dark);}`),
   fog: prog(FULL, NOISE + `in vec2 uv; out vec4 o; // 바람에 쓸려 가는 눈안개
 void main(){vec2 p=vec2(uv.x*V.x,(1.-uv.y)*V.y);float lo=smoothstep(.25,1.,p.y/V.y);
  float m=fbm(vec2((p.x+C.x)*.0042-windX*2.3,p.y*.017+T*.05))*smoothstep(.12,1.1,abs(wind))*(.25+.75*lo)+clamp(amt-.75,0.,1.)*.5*fbm(vec2((p.x+C.x)*.002-windX*1.2,p.y*.005-T*.1));
@@ -70,13 +74,13 @@ function prog(vs, fs) {
 }
 const tex = (w, hh, i, f, t, filter) => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, filter], [gl.TEXTURE_MAG_FILTER, filter], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); if (w) gl.texImage2D(gl.TEXTURE_2D, 0, i, w, hh, 0, f, t, null); return x; };
 let TA, TB, TU, TH, vao = {};
-const UI = layer(), tops = new Float32Array(1024);
+const UI = layer(), tops = new Float32Array(2048);
 function inst(key, sizes) { // 인스턴스마다 읽을 속성 배치
   const v = gl.createVertexArray(), b = gl.createBuffer(), n = sizes.reduce((a, c) => a + c); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, b);
   sizes.reduce((o, s, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, s, gl.FLOAT, false, n * 4, o * 4); gl.vertexAttribDivisor(i, 1); return o + s; }, 0); vao[key] = { v, b, n };
 }
 function gfxInit() {
-  TA = tex(0, 0, 0, 0, 0, gl.LINEAR); TB = tex(0, 0, 0, 0, 0, gl.LINEAR); TU = tex(0, 0, 0, 0, 0, gl.LINEAR); TH = tex(1024, 1, gl.R32F, gl.RED, gl.FLOAT, gl.NEAREST);
+  TA = tex(0, 0, 0, 0, 0, gl.LINEAR); TB = tex(0, 0, 0, 0, 0, gl.LINEAR); TU = tex(0, 0, 0, 0, 0, gl.LINEAR); TH = tex(1024, 1, gl.RG32F, gl.RG, gl.FLOAT, gl.NEAREST);
   vao.none = { v: gl.createVertexArray() }; inst('ball', [4, 2]); inst('shade', [4, 1]); inst('dot', [4, 1, 4]);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 }
@@ -95,8 +99,8 @@ function render(S) {
   gl.activeTexture(gl.TEXTURE0);
   paint(LA, () => { g.save(); g.setTransform(pxScale, 0, 0, pxScale, 0, 0); backdrop(S.cam); g.restore(); S.back?.(); }, TA, S.cam, S.cy); paint(LB, S.front, TB, S.cam, S.cy); paint(UI, S.ui, TU);
   const x0 = Math.floor(S.cam / COL) * COL - 6 * COL, n = Math.min(1024, Math.ceil(VW / COL) + 14);
-  for (let i = 0; i < n; i++) { const x = x0 + i * COL; tops[i] = (S.top(x - 8) + 2 * S.top(x - 4) + 3 * S.top(x) + 2 * S.top(x + 4) + S.top(x + 8)) / 9 - S.cy; } // 살짝 다듬은 눈 표면
-  gl.bindTexture(gl.TEXTURE_2D, TH); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1024, 1, gl.RED, gl.FLOAT, tops); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  for (let i = 0; i < n; i++) { const x = x0 + i * COL; tops[i * 2 + 1] = S.bed ? S.bed(x) - S.top(x) : 999; tops[i * 2] = (S.top(x - 8) + 2 * S.top(x - 4) + 3 * S.top(x) + 2 * S.top(x + 4) + S.top(x + 8)) / 9 - S.cy; } // 살짝 다듬은 눈 표면
+  gl.bindTexture(gl.TEXTURE_2D, TH); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1024, 1, gl.RG, gl.FLOAT, tops); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
 
   const use = (P, o = {}) => {
     const { p, u } = P; gl.useProgram(p);
@@ -113,6 +117,7 @@ function render(S) {
   many('shade', PROG.shade, S.shades); many('ball', PROG.ball, S.balls);
   use(PROG.tex, { flip: 1 }); full(TB);
   many('dot', PROG.dot, S.bits); air(1, 24);
+  const dark = .2 * (1 - daylight()); if (dark > .01) { use(PROG.night, { dark }); full(TB); }
   if (Math.abs(wind) > .12 || S.amt > .75) { use(PROG.fog); full(TB); }
   if (S.ui) { use(PROG.tex, { flip: 1 }); full(TU); }
 }

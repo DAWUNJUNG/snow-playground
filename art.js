@@ -16,6 +16,7 @@ const oval = (q, x, y, a, b, c, w, rot = 0) => { q.beginPath(); q.ellipse(x, y, 
 let mood = '', seed = 0; // 지금 그리는 눈사람의 기분('' | 'scared' | 'dizzy')과 생김새
 function eye(q, x, y, r) { // 아무 생각 없는 점눈
   if (mood === 'dizzy') { q.beginPath(); for (const d of [-1, 1]) { q.moveTo(x - r, y - r * d); q.lineTo(x + r, y + r * d); } return ink(q, r * .8, '#4a4570'); }
+  if (mood === 'hot') { q.beginPath(); q.moveTo(x - r * 1.2, y); q.lineTo(x + r * 1.2, y); ink(q, r * .7, '#4a4570'); q.beginPath(); q.arc(x, y, r * .75, 0, Math.PI); q.fillStyle = '#4a4570'; return q.fill(); } // 게슴츠레
   if (mood === 'scared') return oval(q, x, y, r * 1.25, r * 1.35, '#fff', r * .7);
   q.fillStyle = '#4a4570'; q.beginPath(); q.ellipse(x, y, r * .85, r, 0, 0, TAU); q.fill();
 }
@@ -46,6 +47,7 @@ const ACC = { // 모두 반지름 r 기준의 눈덩이 좌표계에서 그린�
     q.beginPath();
     if (mood === 'scared') { q.ellipse(x, y + r * .03, r * .07, r * .09, 0, 0, TAU); return fill(q, '#b9718a', l * .8); }
     if (mood === 'dizzy') { for (let i = -2; i <= 2; i++) q.lineTo(x + i * r * .08, y + (i % 2 ? r * .04 : -r * .03)); return ink(q, l); }
+    if (mood === 'hot') { q.moveTo(x - r * .13, y + r * .06); q.quadraticCurveTo(x, y - r * .05, x + r * .14, y + r * .08); return ink(q, l); }
     if (k === 0) { q.moveTo(x - r * .14, y - r * .01); q.quadraticCurveTo(x, y + r * .1, x + r * .15, y - r * .04); } // 어설픈 미소
     else if (k === 1) { q.moveTo(x - r * .11, y + r * .02); q.lineTo(x + r * .12, y); } // 무표정
     else { q.ellipse(x, y + r * .02, r * .06, r * .05, 0, 0, TAU); return fill(q, '#b9718a', l * .8); } // 헤…
@@ -73,9 +75,13 @@ function ballFront(q, x, y, b, w = 0, tilt = 0, dir = 1, goggles = false) {
   q.save(); q.translate(x, y); q.rotate(tilt);
   if (b.cap > 1.5 && !b.acc.hat) { const c = Math.min(b.cap, 12) * Math.min(1, r / 40); q.beginPath(); q.moveTo(-r * .72, -r * .66); q.quadraticCurveTo(-r * .5, -r - c, 0, -r - c); q.quadraticCurveTo(r * .5, -r - c, r * .72, -r * .66); q.quadraticCurveTo(r * .4, -r * .62, r * .25, -r * .78); q.quadraticCurveTo(0, -r * .62, -r * .3, -r * .78); q.quadraticCurveTo(-r * .45, -r * .6, -r * .72, -r * .66); fill(q, '#e4f1ff', 2.5); }
   q.rotate(b.rot); if (b.dmg > .15) cracks(q, r, b.dmg); q.scale(dir, 1);
+  const sag = b.full ? Math.min(.3, (1 - r / b.full) * .7) : 0; // 녹을수록 얼굴이 흘러내린다
+  q.save(); q.translate(0, r * sag);
   for (const k in ACC) if (k !== 'arms' && k !== 'hat' && b.acc[k]) ACC[k](q, r, w * dir);
+  q.restore();
+  if (mood === 'hot' && b.acc.eyes) { const u = (T * .5 + seed) % 1, y = r * (-.5 + u * .7); q.beginPath(); q.moveTo(r * .68, y - r * .14); q.quadraticCurveTo(r * .82, y + r * .08, r * .68, y + r * .09); q.quadraticCurveTo(r * .54, y + r * .08, r * .68, y - r * .14); fill(q, '#a9dcf5', r * .05); } // 땀
   if (goggles) { q.beginPath(); q.roundRect(-r * .66, -r * .52, r * 1.32, r * .5, r * .2); fill(q, '#f6d684', r * .1); q.beginPath(); q.moveTo(-r * .4, -r * .16); q.lineTo(-r * .16, -r * .4); ink(q, r * .08, '#fff'); }
-  if (b.acc.hat) ACC.hat(q, r);
+  if (b.acc.hat) { q.translate(0, r * sag * .5); q.rotate(sag * .6); ACC.hat(q, r); }
   q.restore();
   if (mood === 'dizzy' && b.acc.eyes) for (let i = 0; i < 3; i++) { const a = T * 5 + i * TAU / 3; star(x + Math.cos(a) * r * 1.1, y - r * 1.35 + Math.sin(a) * r * .28, Math.max(5, r * .2), '#f6d684', a, 1.5); } // 머리 위를 도는 별
 }
@@ -84,7 +90,7 @@ function planks(q, L) { // 스키 한 켤레. 앞코가 휘어 있다
 }
 
 // --- 눈사람 한 묶음: 뒤쪽(팔·짊어진 스키)과 앞쪽(얼굴·소품) ---
-const setMood = s => { mood = s.dz > 0 ? 'dizzy' : !s.ski && (s === held || Math.abs(s.lean) > .07 || (s.air && Math.abs(s.vy) > 260)) ? 'scared' : ''; };
+const setMood = s => { mood = s.dz > 0 ? 'dizzy' : !s.ski && (s === held || Math.abs(s.lean) > .07 || (s.air && Math.abs(s.vy) > 260)) ? 'scared' : heat > .3 && !mini ? 'hot' : ''; };
 function paintBack(s) {
   if (s.hide) return;
   setMood(s); const c = centers(s), a = s.tilt + s.flip;
@@ -213,13 +219,22 @@ function chute(x, y, c = '#ee8f93') {
 }
 
 // --- 뒷배경: 색종이를 오려 붙인 듯한 하늘과 언덕 ---
+const rgb = c => cache[c] ||= [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+const mix = (a, b, u) => { const p = rgb(a), q = rgb(b); return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * u).toString(16).padStart(2, '0')).join(''); };
+const SKY = { night: ['#525c9e', '#676fb2', '#8785c0', '#ab9aca', '#cdb5d2'], dawn: ['#8d97cf', '#b5a9d6', '#dcb4d0', '#f4c3b8', '#fbdcb2'], day: ['#94cbec', '#abd7f0', '#c4e3f3', '#dbeef4', '#f4f1e4'] };
+const daylight = () => ease((sunAt(tod) + .12) / .5);
 function backdrop(C) {
-  ['#7f8cc4', '#979ed0', '#b3b1da', '#d2c3e0', '#f3d9dc'].forEach((c, k) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, H); g.lineTo(0, 0); for (let x = 0; x <= VW + 40; x += 40) g.lineTo(x, k ? GY * (.12 + k * .17) + 9 * Math.sin(x * .011 + k * 2 + C * .0004) : 0); g.lineTo(VW, H); g.fill(); });
-  for (let i = 0; i < 26; i++) { const x = ((i * 197.3 - C * .02) % (VW + 40) + VW + 40) % (VW + 40) - 20, y = 20 + (i * 83.7) % (GY * .42); star(x, y, 3 + i % 3 + Math.sin(T * 2 + i), '#fff3b8', i, 0); }
-  const mx = VW * .56 - C * .03, my = 120; oval(g, mx, my, 44, 43, '#ffe9a0', 4); g.save(); g.translate(mx, my); seed = 7; mood = ''; ACC.eyes(g, 38); ACC.mouth(g, 38); g.restore(); // 멍한 달
-  [['#c0bfe2', .08, 210, 60, 5], ['#b1bde2', .2, 120, 36, 9]].forEach(([c, p, up, a, f], k) => { g.beginPath(); g.moveTo(-9, H); for (let x = -9; x <= VW + 12; x += 12) { const w = (x + C * p) * .001 * f; g.lineTo(x, GY - up - a * Math.sin(w) - a * .5 * Math.sin(w * 2.3 + k)); } g.lineTo(VW + 12, H); fill(g, c, 3.5); });
-  const sp = 74, o = C * .4; for (let i = Math.floor(o / sp) - 1; i < (o + VW) / sp + 1; i++) { const r = Math.abs(Math.sin(i * 12.9)), x = i * sp - o + r * 30, y = GY - 24, t = 60 + r * 46; g.beginPath(); g.moveTo(x, y - t); g.quadraticCurveTo(x + 9, y - t * .4, x + 25, y); g.lineTo(x - 25, y); g.quadraticCurveTo(x - 9, y - t * .4, x, y - t); fill(g, i % 2 ? '#9db6d8' : '#92abd1', 3.5); }
-  g.fillStyle = '#d5e0f5'; g.fillRect(0, GY - 26, VW, H);
+  const e = sunAt(tod), L = daylight(), dawn = Math.exp(-((e / .3) ** 2)), tone = (n, d) => mix(n, d, L);
+  SKY.night.forEach((c, k) => { g.fillStyle = mix(tone(c, SKY.day[k]), SKY.dawn[k], dawn * .85); g.beginPath(); g.moveTo(0, H); g.lineTo(0, 0); for (let x = 0; x <= VW + 40; x += 40) g.lineTo(x, k ? GY * (.12 + k * .17) + 9 * Math.sin(x * .011 + k * 2 + C * .0004) : 0); g.lineTo(VW, H); g.fill(); });
+  g.globalAlpha = 1 - L; if (L < 1) for (let i = 0; i < 26; i++) { const x = ((i * 197.3 - C * .02) % (VW + 40) + VW + 40) % (VW + 40) - 20, y = 20 + (i * 83.7) % (GY * .42); star(x, y, 3 + i % 3 + Math.sin(T * 2 + i), '#fff3b8', i, 0); } g.globalAlpha = 1;
+  // 해와 달이 번갈아 왼쪽에서 떠서 오른쪽으로 진다
+  const sun = tod < .5, u = tod * 2 % 1, mx = VW * (.1 + .8 * u), my = GY * .8 - Math.sin(u * Math.PI) * (GY * .8 - 125); seed = sun ? 6 : 7; mood = '';
+  g.save(); g.translate(mx, my);
+  if (sun) { g.save(); g.rotate(T * .15); for (let i = 0; i < 10; i++) { g.rotate(TAU / 10); poly([[-8, -52], [8, -52], [0, -70 - 4 * wob(i)]], '#ffd98a', 3); } g.restore(); }
+  oval(g, 0, 0, 44, 43, sun ? '#ffd98a' : '#ffe9a0', 4); ACC.eyes(g, 38); ACC.mouth(g, 38); g.restore();
+  [['#a9a9d6', '#cbdff0', .08, 210, 60, 5], ['#98a5d3', '#b7d3e8', .2, 120, 36, 9]].forEach(([n, d, p, up, a, f], k) => { g.beginPath(); g.moveTo(-9, H); for (let x = -9; x <= VW + 12; x += 12) { const w = (x + C * p) * .001 * f; g.lineTo(x, GY - up - a * Math.sin(w) - a * .5 * Math.sin(w * 2.3 + k)); } g.lineTo(VW + 12, H); fill(g, tone(n, d), 3.5); });
+  const sp = 74, o = C * .4, pines = [tone('#7f95c2', '#9cc6b4'), tone('#7489b8', '#8bb9a6')]; for (let i = Math.floor(o / sp) - 1; i < (o + VW) / sp + 1; i++) { const r = Math.abs(Math.sin(i * 12.9)), x = i * sp - o + r * 30, y = GY - 24, t = 60 + r * 46; g.beginPath(); g.moveTo(x, y - t); g.quadraticCurveTo(x + 9, y - t * .4, x + 25, y); g.lineTo(x - 25, y); g.quadraticCurveTo(x - 9, y - t * .4, x, y - t); fill(g, pines[i & 1], 3.5); }
+  g.fillStyle = tone('#b9c6e6', '#e3eef6'); g.fillRect(0, GY - 26, VW, H);
 }
 
 // --- 눈밭 장면 ---
@@ -236,9 +251,9 @@ const order = () => (held ? [...stacks.filter(q => q !== held), held] : stacks).
 const WHITE = [1, 1, 1];
 function playScene() {
   const os = order(), bits = [], far = [];
-  for (const f of flakes) if (inView(f.x, 10)) (f.k === 1 ? far : bits).push(f.c ? [f.x, f.y, f.vx, f.vy, f.s * 1.5, 1, .83, .37, 1] : [f.x, f.y, f.vx, f.vy, f.s * (f.k === 2 ? 1.5 : 1.25), ...WHITE, 1]);
+  for (const f of flakes) if (inView(f.x, 10)) (f.k === 1 ? far : bits).push(f.c ? [f.x, f.y, f.vx, f.vy, f.s * 1.5, ...(f.c === 'water' ? [.55, .8, .95] : [1, .83, .37]), 1] : [f.x, f.y, f.vx, f.vy, f.s * (f.k === 2 ? 1.5 : 1.25), ...WHITE, 1]);
   return {
-    cam, cy: 0, top: surf, amt: $('snow').value / 100 + (blz > 0 ? 1.1 : 0), far, bits,
+    cam, cy: 0, top: surf, bed: x => GY - base[ci(x)], amt: snowAmt(), far, bits,
     balls: os.flatMap(s => { const c = centers(s), a = s.tilt + s.flip; return c.map((p, i) => [p.x, p.y, p.r, s.balls[i].rot + a, i < c.length - 1 ? 1 : 0, i ? 1 : 0]); }),
     shades: os.map(s => [s.x, surf(s.x) + 5, s.balls[0].r, clamp(1 - (surf(s.x) - s.y) / 260, .1, 1), Math.atan(slopeAt(s.x))]),
     back() {
@@ -246,6 +261,7 @@ function playScene() {
       drawCabin(); drawTree(); os.forEach(paintBack);
     },
     front() {
+      for (const p of puddles) if (inView(p.x, 90)) { const ice = tod > .55; g.save(); g.translate(p.x, surf(p.x) + 5); const k = slopeAt(p.x, 34), w = p.w / (1 + 4 * Math.abs(k)); g.rotate(Math.atan(k)); oval(g, 0, 0, w, Math.min(9, 3 + w * .1), ice ? '#dff3fb' : '#9fd3ee', 2.5); g.beginPath(); g.moveTo(-w * .45, -1); g.lineTo(-w * .1, -1); ink(g, 2.5, '#fff'); g.restore(); }
       os.forEach(paintFront);
       if (rescue) { const r = rescue, out = r.st === 'out' || r.st === 'fix' || r.st === 'back'; drawSleigh(r.px, r.py, r.rot, !out, r.st === 'fly' || r.st === 'leave'); if (out) santaMan(r.mx, surf(r.mx) + 5, r.st === 'fix' ? -r.side : r.st === 'out' ? -r.side : r.side, r.st === 'fix' ? 0 : T * 10, r.st === 'fix'); }
       if (gift) { chute(gift.x, gift.y); giftBox(gift.x, gift.y); }

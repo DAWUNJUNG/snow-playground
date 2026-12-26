@@ -10,6 +10,11 @@ function misfit(below, above) {
 }
 // 부딪혔을 때 입는 상처. 쌓여서 1이 되면 부서진다. 빠를수록, 상대가 클수록 크게 다친다
 const harm = (mine, other, v) => (Math.max(0, v) / 520) ** 1.5 * 2 * other / (mine + other);
+// 하루: 0 해돋이, .25 한낮, .5 해넘이, .5~1 밤. 해 높이(-1~1)와 더위(0~1)
+const sunAt = tod => Math.sin(tod * Math.PI * 2);
+const heatAt = tod => Math.max(0, sunAt(tod)) ** 1.3;
+// 녹은 뒤의 반지름. 클수록 빨리 줄지만 비율로는 작은 눈덩이가 먼저 사라진다
+const melt = (r, heat, dt) => Math.max(0, r - (0.1 + 0.0035 * r) * 1.3 * heat * dt);
 // 비탈이 가팔라지면 무너지고, 한번 무너지기 시작하면 완만해질 때까지 흘러내린다
 function relax(h, hill, slide) {
   let moved = 0;
@@ -38,4 +43,4 @@ function findSlope(top, minDrop = 150, rnd = 0) {
 }
 
 // 브라우저와 node 양쪽에서 쓰도록 내보낸다
-if (typeof module !== 'undefined') module.exports = { COL, misfit, harm, relax, findSlope };
+if (typeof module !== 'undefined') module.exports = { COL, misfit, harm, sunAt, heatAt, melt, relax, findSlope };

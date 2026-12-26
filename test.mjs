@@ -1,7 +1,7 @@
 // 실행: node test.mjs
 import assert from 'node:assert/strict';
 import rules from './rules.js';
-const { misfit, harm, relax, findSlope, COL } = rules;
+const { misfit, harm, heatAt, melt, relax, findSlope, COL } = rules;
 
 // 쌓기: 알맞으면 올라가고, 너무 크거나 작으면 안 올라간다
 assert.equal(misfit(50, 35), '');
@@ -16,6 +16,13 @@ assert.ok(harm(40, 40, 85) < 0.1);
 assert.ok(harm(40, 40, 560) >= 1);
 assert.ok(harm(12, 40, 620) >= 1 && harm(40, 12, 620) < 1);
 assert.equal(harm(40, 40, -50), 0);
+
+// 하루: 밤에는 안 녹고, 낮 하루(80초)에 작은 건 사라지고 큰 건 남는다
+const dayOf = r => { for (let i = 0; i < 80 * 60; i++) r = melt(r, heatAt(i / (160 * 60)), 1 / 60); return r; };
+assert.equal(heatAt(0.75), 0);
+assert.equal(melt(30, 0, 60), 30);
+assert.ok(dayOf(14) < 9);
+assert.ok(dayOf(48) > 25 && dayOf(48) < 40);
 
 // 흘러내림: 뾰족한 눈 더미가 무너지되 눈의 양은 그대로다
 const h = new Array(201).fill(5), hill = new Array(201).fill(0), slide = new Array(201).fill(0);

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>눈사람 놀이터</title>
-<meta name="claude:search" content="눈을 굴려 눈사람을 만드는 겨울밤 물리 장난감 게임. 눈덩이를 굴려 여러 단으로 쌓고 당근코·단추눈·목도리로 꾸민다. 눈이 쌓이면 산이 솟고 눈사람이 스키를 구해 와 타고 내려온다. 눈사람끼리 부딪히면 금이 가고 부서져 눈이 되며, 산타가 고쳐 준다. 미니게임 네 가지도 있다. Snowman builder sandbox toy with falling snow, a growing mountain and skiing.">
+<meta name="claude:search" content="눈을 굴려 눈사람을 만드는 겨울밤 물리 장난감 게임. 눈덩이를 굴려 여러 단으로 쌓고 당근코·단추눈·목도리로 꾸민다. 눈이 쌓이면 산이 솟고 눈사람이 스키를 구해 와 타고 내려온다. 눈사람끼리 부딪히면 금이 가고 부서져 눈이 되며, 산타가 고쳐 준다. 아침이 오면 햇볕에 녹고 밤에는 다시 언다. 미니게임 네 가지도 있다. Snowman builder sandbox toy with falling snow, a growing mountain and skiing.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <style>
 :root{color-scheme:dark;--night:#1d2350;--ink:#fff8ec;--red:#d8343f;--wood:#5b2f2a;--wood2:#7a4438}
@@ -14,6 +14,7 @@ body{margin:0;word-break:keep-all;display:flex;flex-direction:column;height:100d
 main{flex:1;position:relative;min-height:0}
 #c{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
 h1{position:absolute;left:18px;top:12px;margin:0;font-size:clamp(22px,4vw,38px);font-weight:400;line-height:1.05;pointer-events:none}
+h1,#hud b,#time{-webkit-text-stroke:5px #4d4a78;paint-order:stroke fill}
 #msg{position:absolute;left:50%;top:78px;transform:translateX(-50%);width:max-content;max-width:90%;padding:9px 18px;border-radius:22px;background:var(--ink);color:#3a1f1b;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
 #msg.on{opacity:1}
 [hidden]{display:none!important}
@@ -55,6 +56,7 @@ input{flex:1;height:44px;accent-color:var(--red);font-size:16px}
     <label>바람 <input id="wind" type="range" min="-100" max="100" value="8" aria-label="바람. 왼쪽이나 오른쪽으로 밀수록 세게 붑니다"></label>
     <button id="games" class="hot">미니게임</button>
     <button id="go">스키 타러 가!</button>
+    <button id="time2">아침으로</button>
     <button id="blizzard">폭설</button>
     <button id="gust">돌풍</button>
     <button id="fight">눈싸움</button>

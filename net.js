@@ -205,10 +205,10 @@ async function connect() {
   function guest(p) { host = false; lead = p; lastV = lastLog = -1; players = [me]; held = null; if (!visiting) save(); push(); }
 
   function faces() {
-    $('friends').hidden = false; $('friends').textContent = crowd.size ? `친구 ${crowd.size}명` : '친구 부르기';
+    $('friends').hidden = false; $('line').textContent = room.connected?.() === false ? '지금은 친구와 이어져 있지 않아요. 혼자 노는 중이에요.' : crowd.size ? `${crowd.size + 1}명이 함께 놀고 있어요.` : '이어질 준비가 됐어요. 아직 혼자예요.'; $('friends').textContent = crowd.size ? `친구 ${crowd.size}명` : '친구 부르기';
     if ($('crew').open) $('who').replaceChildren(...all().map(p => { const e = document.createElement('li'); e.textContent = p.n + (p === me ? ' (나)' : p.z ? ' (잠깐 자리 비움)' : ''); e.style.color = TINTS[p.c] || ''; return e; }));
   }
-  const fail = () => { if (dead) return; dead = true; const v = visiting; net = null; players = [me]; match = null; $('friends').hidden = true; hudOn && ($('hud').hidden = $('pad').hidden = true); document.querySelector('h1').hidden = !!mini; if (v) { start(); load(); say('연결이 끊겨 내 눈밭으로 돌아왔어요'); } for (const b of BTNS) $(b).onclick = base[b]; };
+  const fail = () => { if (dead) return; dead = true; const v = visiting; net = null; players = [me]; match = null; hudOn && ($('hud').hidden = $('pad').hidden = true); document.querySelector('h1').hidden = !!mini; if (v) { start(); load(); say('연결이 끊겨 내 눈밭으로 돌아왔어요'); } for (const b of BTNS) $(b).onclick = base[b]; $('friends').textContent = '친구 부르기'; $('who').replaceChildren(); $('line').textContent = '지금은 친구와 이어질 수 없어요. 혼자 노는 중이에요.'; $('friends').hidden = false; $('friends').onclick = () => $('crew').showModal(); };
   room.onPeers(({ peers, joined, left }) => {
     for (const q of peers) {
       if (q.sameTab) { me.id = q.peer; continue; } if (q.kind !== 'viewer') continue;
@@ -224,6 +224,7 @@ async function connect() {
     faces();
   }, fail);
 
+  room.onConnection?.(faces, () => {});
   // 버튼과 막대: 손님이면 주인에게 부탁한다
   const base = Object.fromEntries(BTNS.map(id => [id, $(id).onclick]));
   for (const id of BTNS) $(id).onclick = () => lead ? ev('b', id) : press(id);

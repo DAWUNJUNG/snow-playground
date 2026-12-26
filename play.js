@@ -52,9 +52,9 @@ function resize() {
 }
 
 // --- 눈덩이와 눈사람: 눈덩이 하나도 "1단짜리" 묶음으로 똑같이 다룬다 ---
-const ball = (r, acc = {}) => ({ r, rot: 0, cap: 0, ox: 0, oy: 0, acc });
+const ball = (r, acc = {}) => ({ r, rot: 0, cap: 0, ox: 0, oy: 0, dmg: 0, k: R(9), acc }) // dmg: 금 간 정도, k: 얼굴 생김새;
 function mk(x, y, balls) {
-  const s = { x, y, vx: 0, vy: 0, balls, walk: false, dir: 1, wait: 0, cool: 0, air: true, sq: 0, tilt: 0, flip: 0, lean: 0, lv: 0, ski: false, auto: null };
+  const s = { x, y, vx: 0, vy: 0, balls, walk: false, dir: 1, wait: 0, cool: 0, air: true, sq: 0, tilt: 0, flip: 0, lean: 0, lv: 0, hit: 0, dz: 0, ski: false, auto: null };
   stacks.push(s); return s;
 }
 function centers(s) { // 각 단의 중심 좌표 (s.x, s.y 는 맨 아래 닿는 지점)
@@ -76,7 +76,7 @@ const calm = s => { if (s.auto) { if (s.auto.carry) s.ski = false; s.auto = null
 const drop = s => { calm(s); stacks = stacks.filter(q => q !== s); if (sel === s) sel = null; };
 function tryStack(t, s) { // s 를 t 위에 올리기
   const top = t.balls.at(-1), why = misfit(top.r, s.balls[0].r);
-  if (why) { s.cool = .7; s.vy = -230; s.vx = (Math.sign(s.x - t.x) || 1) * R(190, 130); say(why); return false; }
+  if (why) { s.cool = .7; s.vy = -230; s.vx = (Math.sign(s.x - t.x) || 1) * R(190, 130); say(why); if (s.balls[0].r > top.r * 1.25) { shatter(t, t.balls.length - 1); say('납작! 너무 무거웠어요'); } return false; }
   if (top.acc.hat) { delete top.acc.hat; s.balls.at(-1).acc.hat = 1; }
   const was = centers(s), n = t.balls.length;
   t.balls.push(...s.balls);
@@ -86,17 +86,17 @@ function tryStack(t, s) { // s 를 t 위에 올리기
 }
 function scatter(s) {
   calm(s); const v = s.vx; let k = 1;
-  while (s.balls.length > 1) { const n = split(s, s.balls.length - 1); n.vx = v * .5 + R(240, 110) * (k *= -1); n.vy = -R(330, 180); n.cool = 1; }
+  while (s.balls.length > 1) { const n = split(s, s.balls.length - 1); n.vx = v * .8 + R(240, 110) * (k *= -1); n.vy = -R(330, 180); n.cool = 1; }
   s.walk = s.ski = false; s.tilt = s.flip = 0; s.balls[0].cap = 0;
 }
 // 뜻밖에 무너진 눈사람은 원래 모습을 적어 두었다가 산타가 고쳐 준다
 function remember(s) {
-  if (!doll(s) || rescueQ.some(r => r.parts[0].b === s.balls[0]) || rescue?.parts.some(p => s.balls.includes(p.b))) return;
+  if (!doll(s) || rescueQ.some(r => r.parts.some(p => s.balls.includes(p.b))) || rescue?.parts.some(p => s.balls.includes(p.b))) return;
   if (rescueQ.length < 4) rescueQ.push({ x: s.x, t: 2.6, parts: s.balls.map(b => ({ b, r: b.r, acc: { ...b.acc } })) });
 }
 function collapse(s) { remember(s); scatter(s); }
 function roll(s, dx) { // 구르면서 바닥 눈을 묻혀 커진다
-  const b = s.balls[0]; b.rot += dx / b.r;
+  const b = s.balls[0]; b.rot += dx / b.r; b.dmg = Math.max(0, (b.dmg || 0) - Math.abs(dx) / 900); // 굴리면 금이 메워진다
   if (b.r >= MAXR) return;
   let a = 0; const amt = Math.min(Math.abs(dx), 30) * .08;
   for (let q = -b.r * .5; q <= b.r * .5; q += COL) { const i = ci(s.x + q), d = Math.min(h[i], amt); h[i] -= d; a += d * COL; }
@@ -184,7 +184,7 @@ function stepRescue(dt) {
       const own = stacks.find(s => s.balls.includes(p.b) && s !== r.s); let from = { x: r.mx, y: surf(r.mx) - 70 }, b = p.b;
       if (own) { const i = own.balls.indexOf(b); from = centers(own)[i]; if (own === held) held = null; if (i < own.balls.length - 1) split(own, i + 1).cool = 1; own.balls.splice(i); if (!own.balls.length) drop(own); }
       else b = ball(p.r);
-      Object.assign(b, { r: p.r, acc: { ...p.acc }, cap: 0, ox: 0, oy: 0, slow: true });
+      Object.assign(b, { r: p.r, acc: { ...p.acc }, cap: 0, dmg: 0, ox: 0, oy: 0, slow: true });
       if (!r.n || !stacks.includes(r.s)) { r.s = mk(r.x, groundAt(r.x, b.r), [b]); r.s.air = false; } else r.s.balls.push(b);
       r.s.cool = 2; const c = centers(r.s).at(-1); b.ox = from.x - c.x; b.oy = from.y - c.y;
       puff(from.x, from.y, 14, 0, 160, '#ffd97a'); r.n++;
@@ -195,7 +195,7 @@ function stepRescue(dt) {
 }
 
 function stepStack(s, dt) {
-  s.cool -= dt; s.sq *= .85;
+  s.cool -= dt; s.hit -= dt; s.dz -= dt; s.sq *= .85;
   for (const b of s.balls) {
     const k = b.slow ? .95 : .8; b.ox *= k; b.oy *= k; if (Math.abs(b.ox) + Math.abs(b.oy) < 1) b.slow = false;
     if (b.cap > 11) { // 머리에 눈이 많이 쌓이면 양옆으로 흘러내린다
@@ -227,11 +227,16 @@ function stepStack(s, dt) {
   s.vy += G * dt; s.x += s.vx * dt; s.y += s.vy * dt;
   if (s.x < b0.r * .7) { s.x = b0.r * .7; s.vx = Math.abs(s.vx) * .5; s.dir = 1; }
   if (s.x > W - b0.r * .7) { s.x = W - b0.r * .7; s.vx = -Math.abs(s.vx) * .5; s.dir = -1; }
+  if (Math.abs(s.vx) > 330 && !busy(s) && s.y > GY - 190 && Math.abs(s.x - TX) < 26 && !(s.hit > 0)) { // 트리에 꽈당
+    const v = Math.abs(s.vx), dir = Math.sign(s.vx); s.vx *= -.4; s.hit = .5; tree.shake = 1; tree.load.forEach((_, j) => dumpTree(j)); puff(TX, s.y - b0.r, 20, 1, 220); say('트리에 꽈당!');
+    if (hurt(s, 0, harm(b0.r, 60, v), -dir)) return;
+  }
   const gy = groundAt(s.x, b0.r), sl = slopeAt(s.x), fast = sliding && Math.abs(s.vx) > 200;
   if (s.y >= gy) {
     const hit = s.vy - (sliding ? sl * s.vx : 0); s.y = gy; s.vy = 0;
+    if (s.air && one && hit > 800) { shatter(s, 0); return; }
     if (s.air && hit > 120) { s.sq = Math.min(9, hit / 60); puff(s.x, gy, Math.min(14, hit / 45), 2); }
-    if (s.air && hit > 760 && !one) { say('쿵! 산산조각'); s.air = false; collapse(s); return; }
+    if (s.air && hit > 760 && !one) { say('쿵! 산산조각'); s.air = false; if (hit > 900) shatter(s, 0); else collapse(s); return; }
     s.air = false;
   } else if (s.y < gy - (fast ? 1.5 : 5)) {
     if (!s.air && fast && s.vy < -70) { s.air = true; puff(s.x, gy, 10, 2); if (s.auto && R() < .7) s.flipT = .75; if (s.auto) bub(s, '이야아아!', 1); }
@@ -239,7 +244,7 @@ function stepStack(s, dt) {
   } else if (!s.air) { s.y = gy; s.vy = 0; }
   if (!one && !sliding && !s.auto) { // 높을수록 바람에 크게 휘청이고, 버티지 못하면 무너진다
     s.lv += ((.11 * wind * Math.abs(wind) * (s.balls.length / 3) ** 2 - s.lean) * 15 - s.lv * 2.1) * dt; s.lean += s.lv * dt;
-    if (Math.abs(s.lean) > .27) { s.vx = wind * 380; say('으악, 바람에 무너졌어요!'); collapse(s); return; }
+    if (Math.abs(s.lean) > .27) { s.vx = Math.sign(s.lean) * Math.max(200 + 45 * s.balls.length, Math.abs(wind) * 380); say(Math.abs(wind) > .6 ? '으악, 바람에 무너졌어요!' : '어어어… 와르르!'); collapse(s); return; }
   } else s.lean = s.lv = 0;
   s.tilt += ((sliding ? Math.atan(s.air ? clamp(s.vy / 500, -.4, .4) * Math.sign(s.vx) : sl) : s.lean) - s.tilt) * .2;
 
@@ -261,6 +266,7 @@ function stepStack(s, dt) {
       if (!s.auto && s.vx) s.dir = Math.sign(s.vx);
       if (Math.abs(s.vx) > 110) for (let i = 0; i < Math.abs(s.vx) / 170; i++) flakes.push({ x: s.x - s.dir * b0.r, y: gy - 3, vx: s.vx * R(.5, .1), vy: s.vy * .4 - R(170, 40), m: 1, s: R(4, 1.4), k: 2 });
     } else if (s.auto) { if (s.auto.st !== 'climb' && s.auto.st !== 'fetch') s.vx = 0; else if (s.wait > 0) s.vx = 0; }
+    else if (s.dz > 0 && !s.key) s.vx *= .9; // 어질어질해서 잠깐 멈춘다
     else if (s.walk || s.key) {
       s.vx = 0; s.wait -= dt;
       if (s.wait <= 0) { if (!s.key && R() < .04) s.dir *= -1; hop(s, s.key ? 170 : 85); }
@@ -268,41 +274,68 @@ function stepStack(s, dt) {
   }
   if (Math.abs(wind) > .85 && s.balls.at(-1).acc.hat && R() < dt * .35) {
     const c = centers(s).at(-1); delete s.balls.at(-1).acc.hat;
-    items.push({ x: c.x, y: c.y - c.r, vx: wind * 260, vy: -260, rot: 0, r: c.r }); say('앗, 모자가 날아갔어요!');
+    items.push({ x: c.x, y: c.y - c.r, vx: wind * 260, vy: -260, rot: 0, r: c.r, k: 'hat', t: 12 }); say('앗, 모자가 날아갔어요!');
   }
 }
 
+// --- 부딪힘과 부서짐 ---
+function debris(k, c, vx) { items.push({ k, x: c.x + R(6, -6), y: c.y, vx: vx * .4 + R(170, -170), vy: -R(380, 180), rot: R(TAU), r: c.r, t: 7 }); }
+function shatter(s, i) { // i단이 눈으로 부서진다. 위쪽 단은 떨어지고, 부서진 만큼 눈밭에 쌓인다
+  if (doll(s)) remember(s);
+  const c = centers(s)[i], b = s.balls[i], n = Math.round(16 + b.r * .7), m = Math.PI * b.r * b.r / 5 / n, vx = s.vx, y = s.y;
+  if (i < s.balls.length - 1) { const u = split(s, i + 1); u.vx = vx * .8; u.vy = -90; u.dz = 2; u.cool = .4; }
+  s.balls.pop();
+  for (let q = 0; q < n; q++) { const a = R(TAU), d = R(b.r); flakes.push({ x: clamp(c.x + d * Math.cos(a), 1, W - 1), y: c.y + d * Math.sin(a), vx: vx * .4 + 230 * Math.cos(a) * R(1, .3), vy: 200 * Math.sin(a) - R(200), m, s: R(9, 3), k: 2 }); }
+  for (const k in b.acc) if (k !== 'mouth' && k !== 'arms') debris(k, c, vx);
+  if (!s.balls.length) drop(s); else { s.y = y; if (!doll(s)) s.walk = s.ski = false; calm(s); }
+  if (T - (shatter.t ?? -9) > 1.2) { say(['와장창! 눈이 됐어요', '퍼석!', '푸슉… 눈가루가 됐어요'][Math.floor(R(3))]); shatter.t = T; }
+}
+function hurt(s, i, d, dir) { // i단이 d 만큼 다치고 dir 쪽으로 휘청인다. 부서지거나 무너지면 true
+  const b = s.balls[i]; b.dmg = (b.dmg || 0) + d; s.dz = Math.min(2.4, .9 + d * 2); s.sq = Math.min(9, 3 + d * 9);
+  if (b.dmg >= 1) { shatter(s, i); return true; }
+  if (doll(s) && (d > .6 || (s.ski && d > .3))) { collapse(s); return true; }
+  s.lv += dir * Math.min(3.5, (.3 + d * 5) * s.balls.length / 3); // 키가 클수록 더 휘청인다
+  if (doll(s) && d > .02) bub(s, ['꽁!', '아야!', '누구야?!', '어질어질…', '내 코!', '미안!'][Math.floor(R(6))], 1);
+  return false;
+}
+// 위에서 얌전히 내려앉는 중이면 부딪힌 게 아니라 쌓는 것
+const landing = (s, t) => { const c = centers(t).at(-1); return s.air && s.cool <= 0 && s.vy >= 0 && !s.auto && !s.ski && !t.ski && !t.auto && Math.abs(s.vx) < 260 && centers(s)[0].y < c.y - c.r * .5; };
+const busy = s => s.auto && s.auto.st !== 'ride'; // 볼일 보러 가는 중: 남을 밀치며 지나간다
+function touch(s, t) { // 가장 깊이 닿은 두 단
+  let best = null; const ct = centers(t);
+  centers(s).forEach((a, i) => ct.forEach((b, j) => { const d = Math.hypot(b.x - a.x, b.y - a.y) || 1, p = a.r + b.r - d; if (p > 0 && p > (best?.p ?? 0)) best = { p, i, j, nx: (b.x - a.x) / d, ny: (b.y - a.y) / d, x: a.x + (b.x - a.x) * a.r / (a.r + b.r), y: a.y + (b.y - a.y) * a.r / (a.r + b.r) }; }));
+  return best;
+}
+function crash(s, t) {
+  if (landing(s, t) || landing(t, s)) return;
+  const k = touch(s, t); if (!k) return;
+  const v = (s.vx - t.vx) * k.nx + (s.vy - t.vy) * k.ny; if (v < 55) return;
+  const a = s.balls[k.i].r, b = t.balls[k.j].r, dir = Math.sign(k.nx) || 1, ms = s.balls.reduce((q, o) => q + o.r * o.r, 0), mt2 = t.balls.reduce((q, o) => q + o.r * o.r, 0);
+  s.hit = t.hit = .35; puff(k.x, k.y, 5 + v / 30, 1, 90 + v * .3);
+  const j = v * 1.5 * Math.abs(k.nx) * dir, vs = s.vx, vt = t.vx, up = Math.min(200, v * .5);
+  if (!busy(s)) { s.vx = clamp(vs - j * mt2 / (ms + mt2), -700, 700); if (!s.ski) { s.vy = Math.min(s.vy, -up * mt2 / (ms + mt2)); s.air = true; } if (s.walk) s.dir = -dir; }
+  if (!busy(t)) { t.vx = clamp(vt + j * ms / (ms + mt2), -700, 700); if (!t.ski) { t.vy = Math.min(t.vy, -up * ms / (ms + mt2)); t.air = true; } if (t.walk) t.dir = dir; }
+  if (!busy(s)) hurt(s, k.i, harm(a, b, v), -dir);
+  if (!busy(t)) hurt(t, k.j, harm(b, a, v), dir);
+  if (v > 380) say(R() < .5 ? '쾅!' : '우당탕!');
+}
 function collide() {
-  for (const s of [...stacks]) {
-    if (s === held || s.auto) continue;
-    const b = s.balls[0], sp = Math.hypot(s.vx, s.vy);
-    for (const t of [...stacks]) {
-      if (!stacks.includes(s)) break;
-      if (t === s || t === held || t.auto || !stacks.includes(t)) continue;
-      const cs = centers(s)[0], ct = centers(t);
-      if (s.ski && Math.abs(s.vx) > 300 && doll(t) && Math.abs(cs.x - ct[0].x) < b.r + ct[0].r && Math.abs(cs.y - ct[0].y) < 90) { t.vx = s.vx; collapse(t); s.vx *= .7; say('스트라이크!'); continue; }
-      if (s.air && s.cool <= 0) {
-        // 빠르게 던진 작은 눈뭉치는 퍽 터지면서 맞은 단 위쪽을 떨어뜨린다
-        if (!doll(s) && b.r < 26 && sp > 430) {
-          const i = ct.findIndex(c => Math.hypot(c.x - cs.x, c.y - cs.y) < c.r + b.r);
-          if (i >= 0) {
-            puff(cs.x, cs.y, 24, b.r, 260); const vx = s.vx; drop(s);
-            if (i > 0) { remember(t); const n = split(t, i); n.vx = vx * .35; n.vy = -210; say('명중!'); } else t.vx += vx * .3;
-            break;
-          }
-        }
-        const c = ct.at(-1);
-        if (!t.ski && s.vy >= 0 && cs.y < c.y && Math.hypot(c.x - cs.x, c.y - cs.y) < (c.r + b.r) * .9) { tryStack(t, s); break; }
-      }
-      if (!s.air && !t.air) { // 땅에서는 서로 밀어낸다
-        const d = t.x - s.x, min = (b.r + t.balls[0].r) * .92;
-        if (Math.abs(d) < min) {
-          const p = (min - Math.abs(d)) * .12 * (Math.sign(d) || 1), ws = t.balls[0].r / (b.r + t.balls[0].r);
-          s.x -= p * ws * 2; t.x += p * (1 - ws) * 2;
-          if (s.walk) s.dir = -Math.sign(d) || 1; if (t.walk) t.dir = Math.sign(d) || 1;
-        }
-      }
+  const near = (s, t) => Math.abs(s.x - t.x) < 260 && s !== held && t !== held && !s.hide && !t.hide && stacks.includes(s) && stacks.includes(t);
+  const l = [...stacks];
+  for (const s of l) for (const t of l) if (s !== t && near(s, t)) {
+    const b = s.balls[0];
+    if (s.air && s.cool <= 0 && !doll(s) && b.r < 26 && Math.hypot(s.vx, s.vy) > 430 && !busy(t)) { // 빠르게 던진 작은 눈뭉치는 퍽 터진다
+      const cs = centers(s)[0], i = centers(t).findIndex(c => Math.hypot(c.x - cs.x, c.y - cs.y) < c.r + b.r);
+      if (i >= 0) { puff(cs.x, cs.y, 24, b.r, 260); const vx = s.vx; drop(s); if (!hurt(t, i, .3, Math.sign(vx)) && i > 0 && R() < .5) { remember(t); const n = split(t, i); n.vx = vx * .35; n.vy = -210; n.dz = 2; say('명중!'); } continue; }
     }
+    if (landing(s, t)) { const c = centers(t).at(-1), cs = centers(s)[0]; if (Math.hypot(c.x - cs.x, c.y - cs.y) < (c.r + b.r) * .9) tryStack(t, s); }
+  }
+  for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
+    const s = l[i], t = l[j]; if (!near(s, t)) continue;
+    if (!(s.hit > 0) && !(t.hit > 0) && s.cool < .65 && t.cool < .65) crash(s, t);
+    if (!stacks.includes(s) || !stacks.includes(t) || s.air || t.air || busy(s) || busy(t)) continue;
+    const d = t.x - s.x, rs = s.balls[0].r, rt = t.balls[0].r, p = ((rs + rt) * .92 - Math.abs(d)) * .24 * (Math.sign(d) || 1); // 땅에서는 서로 밀어낸다
+    if (p * (Math.sign(d) || 1) > 0) { s.x -= p * rt / (rs + rt); t.x += p * rs / (rs + rt); }
   }
 }
 function stepFight(dt) { // 눈사람끼리 눈뭉치를 포물선으로 던진다
@@ -385,8 +418,8 @@ function stepSnow(dt) {
   }
   tree.load.forEach((l, j) => { if (l > 1) dumpTree(j); });
   tree.shake *= .94;
-  for (const o of items) { o.vy += 260 * dt; o.vx += wind * 300 * dt; o.x += o.vx * dt; o.y = Math.min(o.y + o.vy * dt, surf(o.x) - 4); o.rot += dt * 6; }
-  items = items.filter(o => o.x > -90 && o.x < W + 90);
+  for (const o of items) { o.vy += 260 * dt; o.vx += wind * 300 * dt; o.x += o.vx * dt; o.y = Math.min(o.y + o.vy * dt, surf(o.x) - 4); if (o.y < surf(o.x) - 5) o.rot += dt * 6; else { o.vx *= .9; if (o.vy > 160) o.vy *= -.4; else o.vy = 0; } o.t -= dt; }
+  items = items.filter(o => !(o.t < 0) && o.x > -90 && o.x < W + 90);
 }
 
 function stepCam() {
@@ -533,6 +566,6 @@ function load() {
   try {
     const d = JSON.parse(localStorage.getItem('snowman')); if (!d?.stacks || d.h.length !== N) return;
     h = d.h; mt = d.mt; ornaments = d.ornaments; $('snow').value = d.snow; $('wind').value = d.wind; sel = null; shape();
-    stacks = d.stacks; for (const s of stacks) { if (s.auto) s.ski = false; Object.assign(s, { auto: null, hide: false, bubT: 0, flipT: 0, lean: 0, lv: 0, y: s.y + GY - d.GY }); }
+    stacks = d.stacks; for (const s of stacks) { if (s.auto) s.ski = false; Object.assign(s, { auto: null, hide: false, bubT: 0, flipT: 0, lean: 0, lv: 0, hit: 0, dz: 0, y: s.y + GY - d.GY }); }
   } catch { start(); }
 }

@@ -2,9 +2,9 @@
 // 미니게임 네 가지. 각 게임은 { score, life, t, step, down, scene } 을 가진 객체다
 let fx = []; // 터지는 눈가루·별가루
 const boom = (x, y, n, sp = 220, c = [1, 1, 1, .9], s = 5) => { for (let i = 0; i < n; i++) { const a = R(TAU), v = R(sp, sp * .2); fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - sp * .3, s: R(s, s * .4), c, t: R(.9, .4) }); } };
-const GOLD = [1.8, 1.15, .35, 0];
+const GOLD = [1, .83, .37, 1];
 const stepFx = dt => { for (const f of fx) { f.vy += 520 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.t -= dt; } fx = fx.filter(f => f.t > 0); };
-const bitsOf = () => fx.map(f => [f.x, f.y, f.vx, f.vy, f.s * (f.c[3] ? 1 : 3), ...f.c]);
+const bitsOf = () => fx.map(f => [f.x, f.y, f.vx, f.vy, f.s, ...f.c]);
 const actor = (x, y, rs) => { const s = { x, y, vx: 0, vy: 0, balls: rs.map(r => ball(r)), dir: 1, tilt: 0, flip: 0, sq: 0, air: false, ski: false, auto: null }; dress(s); return s; };
 const ballsOf = s => { const c = centers(s), a = s.tilt + s.flip; return c.map((p, i) => [p.x, p.y, p.r, s.balls[i].rot + a, i < c.length - 1 ? 1 : 0, i ? 1 : 0]); };
 const pop = (m, x, y, t, c = '#ffd97a') => m.pops.push({ x, y, t, c, a: 1 });
@@ -23,7 +23,7 @@ const GAMES = {
         down() { m.jump(); },
         hurt() { m.life--; m.safe = 1.8; m.v *= .45; s.flip = 0; boom(s.x, s.y - 30, 34, 320); pop(m, s.x + 40, s.y - 120, '꽈당!', '#ff8a8f'); s.sq = 9; },
         step(dt) {
-          m.t2 = (m.t2 || 0) + dt; m.safe -= dt; s.sq *= .85;
+          m.t2 = (m.t2 || 0) + dt; m.safe -= dt; s.dz = m.safe; s.sq *= .85;
           m.v += (Math.min(680, 350 + m.t2 * 5.5) - m.v) * dt * .9; s.vx = m.v; s.x += m.v * dt;
           const gy = ty(s.x), sl = m.sl = (ty(s.x + 12) - ty(s.x - 12)) / 24;
           s.vy += G * dt; s.y += s.vy * dt;
@@ -54,11 +54,10 @@ const GAMES = {
         },
         scene: () => ({
           cam: m.cam, cy: m.cy, top: ty, balls: ballsOf(s), shades: [[s.x, ty(s.x) + 4, 27, clamp(1 - (ty(s.x) - s.y) / 260, .1, 1), Math.atan(m.sl)]],
-          glow: m.objs.filter(o => o.k === 'star').map(o => [o.x, o.y, 0, 0, 34, .8, .5, .12, 0]),
           back() {
             for (const o of m.objs) {
-              if (o.k === 'rock') { poly([[o.x - 34, o.y + 12], [o.x - 24, o.y - 16], [o.x - 4, o.y - 31], [o.x + 18, o.y - 20], [o.x + 34, o.y + 14]], grad(g, o.x - 30, 0, o.x + 30, 0, '#363c66', '#8088b8')); poly([[o.x - 24, o.y - 15], [o.x - 4, o.y - 32], [o.x + 18, o.y - 20], [o.x + 4, o.y - 16], [o.x - 8, o.y - 19]], '#f4f8ff'); }
-              if (o.k === 'stump') { g.fillStyle = grad(g, o.x - 20, 0, o.x + 20, 0, '#3a2015', '#9a6240', '#3a2015'); g.fillRect(o.x - 19, o.y - 27, 38, 46); g.fillStyle = '#f4f8ff'; g.beginPath(); g.ellipse(o.x, o.y - 27, 23, 7, 0, 0, TAU); g.fill(); }
+              if (o.k === 'rock') { poly([[o.x - 34, o.y + 12], [o.x - 24, o.y - 16], [o.x - 4, o.y - 31], [o.x + 18, o.y - 20], [o.x + 34, o.y + 14]], '#8f97c9', 4); poly([[o.x - 24, o.y - 15], [o.x - 4, o.y - 32], [o.x + 18, o.y - 20], [o.x + 4, o.y - 16], [o.x - 8, o.y - 19]], '#f4f8ff'); }
+              if (o.k === 'stump') { g.beginPath(); g.rect(o.x - 19, o.y - 27, 38, 46); fill(g, '#b97a50', 4); oval(g, o.x, o.y - 27, 24, 8, '#fff', 3.5); }
             }
             paintBack(s);
           },
@@ -94,7 +93,7 @@ const GAMES = {
           m.objs = m.objs.filter(o => !o.gone);
         },
         scene: () => ({
-          cam: 0, cy: 0, top, balls: ballsOf(s), shades: [[s.x, top(s.x) + 5, 38, 1, 0]], glow: [...m.objs.filter(o => o.k === 'star').map(o => [o.x, o.y, 0, 0, 60, .9, .6, .15, 0]), m.sd > 0 ? [m.sx + 152, 78, 0, 0, 36, 1.6, .16, .12, 0] : [m.sx - 152, 78, 0, 0, 36, 1.6, .16, .12, 0]],
+          cam: 0, cy: 0, top, balls: ballsOf(s), shades: [[s.x, top(s.x) + 5, 38, 1, 0]],
           back() { g.save(); g.translate(m.sx, 102); g.scale(m.sd * .8, .8); drawSleigh(0, Math.sin(T * 5) * 5, 0, true, true); g.restore(); paintBack(s); },
           front() {
             paintFront(s);
@@ -131,7 +130,6 @@ const GAMES = {
         scene: () => ({
           cam: 0, cy: 0, top, behind: m.T.filter(t => t.k !== 'santa').flatMap(t => ballsOf(t.s)), shades: [],
           balls: m.shots.map(s => { const u = s.t; return [s.x0 + (s.x - s.x0) * u, H + 40 + (s.y - H - 40) * u - 120 * Math.sin(u * Math.PI), 34 - 22 * u, s.r + u * 7, 0, 0]; }),
-          glow: m.T.filter(t => t.k === 'gold').map(t => [cx(t.i), t.s.y - 60, 0, 0, 95 * t.u, .5, .33, .08, 0]),
           back() { for (const t of m.T) if (t.k !== 'santa') paintBack(t.s); },
           front() {
             for (const t of m.T) if (t.k === 'santa') santaMan(cx(t.i), t.s.y, 1, 0, false); else paintFront(t.s);
@@ -179,7 +177,7 @@ const GAMES = {
         list: () => [...m.L.map((b, i) => ({ ...b, x: b.x + m.off(i), up: i < m.L.length - 1, dn: i > 0, i })), ...m.junk, ...(m.cur ? [m.cur] : [])],
         scene: () => ({
           cam: 0, cy: m.cy, top, balls: m.list().map(b => [b.x, b.y, b.r, b.rot, b.up ? 1 : 0, b.dn ? 1 : 0]), shades: [[X, top(X) + 5, 54, 1, 0]],
-          glow: [], back() { const n = m.L.length - 1, i = Math.max(0, n - 1), b = m.L[i]; if (n) { g.save(); g.translate(b.x + m.off(i), b.y); ACC.arms(g, b.r); g.restore(); } },
+          back() { const n = m.L.length - 1, i = Math.max(0, n - 1), b = m.L[i]; if (n) { g.save(); g.translate(b.x + m.off(i), b.y); ACC.arms(g, b.r); g.restore(); } },
           front() {
             const l = m.list(), n = m.L.length - 1;
             l.forEach((b, i) => {
@@ -225,7 +223,7 @@ function stepMini(dt) {
   if ((mini.life !== null && mini.life <= 0) || (mini.time !== null && mini.time <= 0)) finish();
   $('score').textContent = mini.score + '점'; $('life').textContent = mini.life === null ? '' : '♥'.repeat(Math.max(0, mini.life)); $('time').textContent = mini.time === null ? '' : Math.max(0, Math.ceil(mini.time)) + '초';
 }
-const miniScene = () => ({ amt: .5, lights: [], far: [], ui: null, ...mini.scene(), bits: bitsOf() });
+const miniScene = () => ({ amt: .5, far: [], ui: null, ...mini.scene(), bits: bitsOf() });
 $('games').onclick = openMenu; $('close').onclick = () => $('menu').close(); $('quit').onclick = leave;
 $('again').onclick = () => { $('result').close(); play(mini.key); }; $('home').onclick = () => { $('result').close(); leave(); };
 $('other').onclick = () => { $('result').close(); leave(); openMenu(); };

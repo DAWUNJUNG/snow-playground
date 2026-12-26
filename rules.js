@@ -8,6 +8,8 @@ function misfit(below, above) {
   if (above < below * 0.4) return '너무 작아서 굴러떨어졌어요. 조금 더 굴려 주세요';
   return '';
 }
+// 부딪혔을 때 입는 상처. 쌓여서 1이 되면 부서진다. 빠를수록, 상대가 클수록 크게 다친다
+const harm = (mine, other, v) => (Math.max(0, v) / 520) ** 1.5 * 2 * other / (mine + other);
 // 비탈이 가팔라지면 무너지고, 한번 무너지기 시작하면 완만해질 때까지 흘러내린다
 function relax(h, hill, slide) {
   let moved = 0;
@@ -36,4 +38,4 @@ function findSlope(top, minDrop = 150, rnd = 0) {
 }
 
 // 브라우저와 node 양쪽에서 쓰도록 내보낸다
-if (typeof module !== 'undefined') module.exports = { COL, misfit, relax, findSlope };
+if (typeof module !== 'undefined') module.exports = { COL, misfit, harm, relax, findSlope };

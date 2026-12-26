@@ -1,7 +1,7 @@
 // 실행: node test.mjs
 import assert from 'node:assert/strict';
 import rules from './rules.js';
-const { misfit, relax, findSlope, COL } = rules;
+const { misfit, harm, relax, findSlope, COL } = rules;
 
 // 쌓기: 알맞으면 올라가고, 너무 크거나 작으면 안 올라간다
 assert.equal(misfit(50, 35), '');
@@ -10,6 +10,12 @@ assert.match(misfit(50, 15), /너무 작아서/);
 assert.match(misfit(15, 12), /못 받쳐요/);
 let r = 80, n = 1; while (!misfit(r, r * 0.75)) { r *= 0.75; n++; }
 assert.ok(n >= 4, '4단 이상 쌓을 수 있어야 한다');
+
+// 부딪힘: 톡 치면 멀쩡하고, 세게 박으면 부서지고, 작은 쪽이 더 다친다
+assert.ok(harm(40, 40, 85) < 0.1);
+assert.ok(harm(40, 40, 560) >= 1);
+assert.ok(harm(12, 40, 620) >= 1 && harm(40, 12, 620) < 1);
+assert.equal(harm(40, 40, -50), 0);
 
 // 흘러내림: 뾰족한 눈 더미가 무너지되 눈의 양은 그대로다
 const h = new Array(201).fill(5), hill = new Array(201).fill(0), slide = new Array(201).fill(0);

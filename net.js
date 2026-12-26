@@ -196,12 +196,13 @@ async function connect() {
     }
     if (cl) { if (lead !== cl) guest(cl); return; }
     if (now - t0 < 2500 || !awake() || up.some(p => p.id < me.id)) return;
-    const took = !!lead; host = true; lead = null; epoch = Math.max(seen, epoch) + 1; players = all(); match = null; santa = gift = rescue = null; rescueQ = []; fight = 0; blz = blz ? 5 : 0; next = 8; fx = []; wind = clamp(wind, -1, 1);
-    for (const s of [...stacks]) { if (s.pid || (s.balls.length === 1 && s.balls[0].r < 11)) { drop(s); continue; } if (s.auto) s.ski = false; Object.assign(s, { auto: null, hide: false, a: null, mine: false, cool: 0, wait: 0, lean: 0, lv: 0, hit: 0, flipT: 0 }); }
+    const took = !!lead; host = true; lead = null; epoch = Math.max(seen, epoch) + 1; players = all(); santa = gift = rescue = null; rescueQ = []; fight = 0; blz = blz ? 5 : 0; next = 8; fx = []; wind = clamp(wind, -1, 1);
+    for (const s of [...stacks]) { if (s.pid && match) { s.far = s.pid !== me.id; s.a = null; s.mine = false; s.cool = 0; s.air = false; continue; } // 대결은 점수와 하트 그대로 이어진다
+      if (s.pid || (s.balls.length === 1 && s.balls[0].r < 11)) { drop(s); continue; } if (s.auto) s.ski = false; Object.assign(s, { auto: null, hide: false, a: null, mine: false, cool: 0, wait: 0, lean: 0, lv: 0, hit: 0, flipT: 0 }); }
     for (const p of crowd.values()) { p.held = null; p.ptr.down = false; }
     if (took || visiting) say('눈밭을 이어받았어요. 계속 놀아요'); push();
   }
-  function guest(p) { host = false; lead = p; lastV = lastLog = -1; players = [me]; held = null; match = null; if (!visiting) save(); push(); }
+  function guest(p) { host = false; lead = p; lastV = lastLog = -1; players = [me]; held = null; if (!visiting) save(); push(); }
 
   function faces() {
     $('friends').hidden = false; $('friends').textContent = crowd.size ? `친구 ${crowd.size}명` : '친구 부르기';
@@ -262,13 +263,13 @@ async function connect() {
     draw() { // 친구 장갑, 선수 이름과 하트
       g.textAlign = 'center'; g.lineJoin = 'round'; const tag = (t, x, y, c, z = 17) => { g.font = `${z}px Jua, sans-serif`; g.lineWidth = 5; g.strokeStyle = '#4d4a78'; g.strokeText(t, x, y); g.fillStyle = c; g.fillText(t, x, y); };
       if (match) { for (const p of all()) { const s = stacks.find(s => s.pid === p.id); if (!s || !inView(s.x)) continue; const c = centers(s).at(-1), y = c.y - c.r * 1.9 - (s.bubT > T ? 44 : 8); tag(p.n, c.x, y - 18, TINTS[p.c] || '#fff'); tag('♥'.repeat(Math.max(0, p.hp)), c.x, y, '#ff8a92', 15); } return; }
-      for (const p of crowd.values()) if (!p.z && p.y > -990 && inView(p.x, 40)) {
+      for (const p of crowd.values()) if (!p.z && p.x > 0 && p.y > -990 && inView(p.x, 40)) {
         const y = GY + p.y, c = TINTS[p.c]; g.save(); g.translate(p.x, y); g.rotate(-.25); g.beginPath(); g.ellipse(9, 3, 5, 8, .7, 0, TAU); fill(g, c, 3); g.beginPath(); g.roundRect(-10, -12, 18, 24, 9); fill(g, c, 3); g.beginPath(); g.roundRect(-10, 8, 18, 8, 3); fill(g, '#fff', 3); g.restore(); tag(p.n, p.x, y + 34, c, 15);
       }
     },
     map(x, k) {
       if (match) { [...all()].filter(p => p.in).sort((a, b) => b.score - a.score).slice(0, 6).forEach((p, i) => { g.textAlign = 'right'; g.font = '18px Jua, sans-serif'; g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = '#4d4a78'; const t = `${p.n} ${p.score}`; g.strokeText(t, VW - 16, 98 + i * 24); g.fillStyle = TINTS[p.c] || '#fff'; g.fillText(t, VW - 16, 98 + i * 24); }); return; }
-      for (const p of crowd.values()) if (!p.z && p.y > -990) circ(x + p.x * k, 20, 3.5, TINTS[p.c]);
+      for (const p of crowd.values()) if (!p.z && p.x > 0 && p.y > -990) circ(x + p.x * k, 20, 3.5, TINTS[p.c]);
     },
     get peek() { return { host, lead: lead?.id, me: me.id, epoch, crowd: crowd.size, match, visiting }; }
   };
